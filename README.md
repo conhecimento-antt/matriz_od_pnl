@@ -1,81 +1,67 @@
-# Dashboards OD 2035 — Pessoas e Cargas (Brasil)
+# Matriz OD 2035 — Pessoas e Cargas (Brasil)
 
-Dois dashboards interativos, em arquivo HTML único e autocontido (sem backend), para explorar as matrizes de Origem-Destino (OD) do cenário referencial 2035 do planejamento nacional de transportes e logística do Brasil.
+Dashboard interativo, em **um único arquivo HTML autocontido** (`dist/matriz_od.html`, ~16 MB), para explorar as matrizes Origem-Destino do cenário referencial 2035 do Plano Nacional de Logística (PNL/EPL) — pensado para a inteligência de planejamento da ANTT.
 
-- **`dashboard_od_utp_2035.html`** — fluxo de **pessoas** entre Unidades Territoriais de Planejamento (UTP)
-- **`dashboard_od_cargas_2035_v2.html`** — fluxo de **cargas** entre zonas de planejamento logístico
-
-Cada painel traz: mapa interativo (Leaflet, tiles escuros), diagrama de Sankey por modal/categoria, ranking de conexões, busca por cidade (ignorando acentos/pontuação) e tooltips com breakdown quantitativo completo.
-
-## Fontes de dados
-
-### Matrizes OD
-
-Os arquivos de origem (`od-pessoas-2035-referencial.zip` e `od-cargas-2035-referencial.zip`) foram fornecidos diretamente para este projeto e não foram baixados por mim de uma URL específica — portanto a proveniência abaixo é inferida a partir do conteúdo, nomenclatura e estrutura dos arquivos (dicionários de dados, colunas, cenário "referencial 2035"), não confirmada contra uma URL de download original. Se for publicar este projeto, recomendo confirmar e linkar a fonte exata que você utilizou.
-
-Pelo conteúdo, os dados são consistentes com os estudos do **Plano Nacional de Logística (PNL) 2035**, produzido pela:
-
-> **EPL — Empresa de Planejamento e Logística S.A.**
-> Portal oficial: https://portal.epl.gov.br/plano-nacional-de-logistica-2035
-> Versão final aprovada pelo Comitê Estratégico de Governança do Ministério da Infraestrutura em 15/10/2021.
-
-Estrutura dos dados originais:
-
-| Arquivo | Conteúdo | Granularidade | Linhas |
-|---|---|---|---|
-| `matriz_pessoas.csv` | Viagens/ano por modal (automóvel, ônibus, hidroviário, ferroviário, aéreo) | 1.531 UTPs (agrupam municípios) | 76.009 pares OD |
-| `matriz_cargas.csv` | Toneladas/ano por categoria (CGC, CGNC, GL, GSA, GSM, OGSM) | 5.589 zonas (≈ nível de município, + 19 zonas internacionais) | 31.236.921 linhas (matriz densa 5.589×5.589); **2.571.162** com valor não-zero |
-| `municipios.csv` / `utp.csv` / `zonas.csv` | Metadados territoriais (código IBGE, nome, agrupamento) | — | — |
-
-**Categorias de carga** (nomenclatura confirmada na metodologia pública do PNL 2035):
-CGC = Carga Geral Conteinerizável · CGNC = Carga Geral Não Conteinerizável · GL = Granel Líquido · GSA = Granel Sólido Agrícola · GSM = Granel Sólido Mineral · OGSM = Outros Granéis Sólidos Minerais.
-
-### Coordenadas geográficas dos municípios
-
-Latitude/longitude e UF de cada município (usadas para posicionar os pontos no mapa) vêm do pacote npm **[`municipios-brasil`](https://github.com/gusnips/municipios-brasil)** (autor: Gustavo Salomé, licença MIT), que por sua vez declara ter como base os dados do **IBGE**.
-
-### Zonas internacionais (só no painel de cargas)
-
-As 19 zonas internacionais da matriz de cargas (países vizinhos + continentes, sem código IBGE) foram posicionadas com coordenadas aproximadas de capital/centroide, definidas manualmente para este projeto — não fazem parte da fonte original de coordenadas.
-
-### Mapa-base
-
-Tiles escuros: **CARTO Dark Matter** (`basemaps.cartocdn.com`), dados cartográficos © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, © [CARTO](https://carto.com/attributions).
-
-## Stack técnica
-
-- **[D3.js](https://d3js.org/)** v7 — visualizações (mapa overlay, Sankey, escalas)
-- **[D3-Sankey](https://github.com/d3/d3-sankey)** — layout do diagrama de Sankey
-- **[Leaflet](https://leafletjs.com/)** — mapa base com zoom/pan
-- Fontes: [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk), [Inter](https://fonts.google.com/specimen/Inter), [IBM Plex Mono](https://fonts.google.com/specimen/IBM+Plex+Mono) (Google Fonts)
-- Todas as libs são carregadas via CDN (cdnjs/Google Fonts) — os dashboards precisam de conexão com a internet para os tiles e as fontes, mas os **dados da matriz OD estão 100% embutidos no HTML**, sem chamadas a servidor.
-
-## Notas de arquitetura
-
-### Painel de pessoas
-Dados pré-agregados por UTP e embutidos como JSON no próprio HTML (~2 MB). Cálculo de ranking/conexões feito no navegador sobre a base completa (76 mil linhas).
-
-### Painel de cargas (v2)
-A base de cargas é ~34x maior (2,57 milhões de linhas não-zero). Para caber num arquivo único sem perder profundidade de dado:
-
-1. A matriz completa é serializada como array compacto de inteiros (`valor × 10`, já que a precisão original é de uma casa decimal)
-2. Comprimida com **gzip** (65,7 MB → 14,5 MB) e embutida como **base64** (~19,3 MB) no HTML
-3. No navegador, é descomprimida de forma assíncrona via `DecompressionStream('gzip')` (API nativa, sem biblioteca externa), e os índices de busca são construídos em JavaScript
-4. A interface aparece imediatamente (com um indicador de progresso), e fica totalmente interativa após a descompressão (tipicamente 1–4 segundos)
-
-Isso elimina qualquer corte de "top-N pré-computado" — ranking, filtro por categoria e tooltips refletem a base completa em qualquer profundidade.
-
-## Limitações conhecidas
-
-- **Mapa e Sankey mostram sempre as maiores conexões** (top 15 no mapa, top 8 no Sankey), por clareza visual — não é limitação de dado, é recorte deliberado. O painel de **ranking em texto** pode ser expandido (15 → 50 → 150 → todas) e reflete a base completa.
-- Zonas internacionais no painel de cargas são representadas por um único ponto (capital/centroide aproximado), o que é uma simplificação grosseira para regiões como "Ásia" ou "África" inteiras.
-- Os valores são os do **cenário referencial 2035** dos respectivos planos (projeção, não dado observado).
-- Pontos no mapa não escalam de tamanho com o zoom do Leaflet.
+**Funciona offline e sem chave de API**: bibliotecas, fontes, malhas do IBGE e dados estão dentro do arquivo. O mapa-base padrão é o contorno das UFs e dos países (offline); um mapa-base online (CARTO, Esri ou OpenStreetMap) é opcional (seletor "Mapa-base online").
 
 ## Como usar
+Abra `dist/matriz_od.html` no Chrome/Edge/Firefox recentes (duplo clique). Nada a instalar.
 
-Sem instalação — basta abrir o arquivo `.html` diretamente no navegador (Chrome/Edge/Firefox/Safari recentes; a descompressão do painel de cargas depende de suporte a `DecompressionStream`, disponível nos navegadores modernos).
+| Seção | O que faz |
+|---|---|
+| **Pessoas** | 1.531 UTPs (5.570 municípios), viagens/ano por modal (automóvel, ônibus, hidroviário, ferroviário, aéreo) |
+| **Cargas** | 5.589 zonas (5.570 municípios + 19 do exterior), t/ano por categoria (CGC, CGNC, GL, GSA, GSM, OGSM), 2,57 mi de pares |
+| **UF & corredores** | matriz UF×UF (ou região×região), maiores corredores, resumo por região (saídas, entradas, saldo, % intra, distância média, volume×km) |
+
+Recursos: **quantidade exibida** (campo "Qtde exibida", padrão 15: linhas do mapa, Sankey — limitado a 40 por legibilidade — e ranking; rotas online só nas 50 primeiras) · busca por cidade (ignora acento) · filtro por modal/categoria · **filtro por UF/macrorregião de origem e de destino** · mapa de pontos e fluxos, **coroplético por UF ou município** (saídas, entradas, saldo, volume×km) · **rota rodoviária** no lugar do arco (pré-calculada; ou consulta online ao OSRM) · Sankey · indicadores (distância média, volume×km, concentração top 1/5/10, saldo, % intra-UF) · ranking expansível com distância · comparação entre cenários (quando houver mais de um) · **camadas GeoJSON** (arraste um `.geojson` sobre o mapa: SNV, ferrovias, concessões…) · tema claro/escuro · exportação de CSV, PNG do mapa/Sankey e PDF (impressão) · **link com o estado atual** (botão "Copiar link").
+
+## Versão PNL 2050 (nova base da EPL)
+`dist/matriz_od_pnl2050.html` — mesmo dashboard, com a base revisada do PNL 2050: **seis horizontes (2025, 2030, 2035, 2040, 2045, 2050)** escolhidos no seletor "Horizonte" (e "Comparar com horizonte"). Pessoas passam a ser **por município** (5.570; modais automóvel = rodoviária particular, ônibus = rodoviária coletiva, hidro, ferro e aéreo) e cargas ficam entre 5.570 municípios + 19 zonas externas, nos mesmos 6 grupos (CGC, CGNC, GL, GSA, GSM, OGSM) obtidos dos 46 macroprodutos pela tabela `build/macro_grupo.json` (editável).
+- **Arquivo grande (~114 MB)**: carrega os 6 horizontes comprimidos e descomprime só o horizonte escolhido. Passa do limite de 100 MB do GitHub/25 MB do Cloudflare Pages; para publicar, reduza os horizontes (ver `build/pnl2050.py`).
+- **GitHub Pages**: `build.bat pages` gera `docs/index.html` só com 2035 e 2050 (~40 MB); depois `git add -A`, `git commit` e `git push`.
+- Regenerar: `build.bat 2050` (1ª vez exige R e 7-Zip; lê `data/raw/2050/`: dicionário `.xlsx`, `matrizes_empilhadas.zip`, `Insumos-Matrizes pessoas.7z`). Valida com `build/validate_pnl2050.py`.
+- A base 2050 é uma revisão: **os totais não foram reconciliados com a de 2035** (cargas 2035: ~2,6 bi t na nova contra ~5,2 bi t na antiga). 3.922 linhas de cargas (0,003% da carga) com origem/destino que não é município nem zona externa foram descartadas (registrado no manifesto).
+- O código `558` do dicionário (Guiana Francesa) foi tratado como `5580`.
+
+## Regenerar o dashboard (só quem atualiza dados)
+Requer Python 3.10+.
+
+```
+build.bat            # gera dist/matriz_od.html e valida (rápido)
+build.bat full       # validação completa: relê o CSV de 716 MB e confere zona a zona
+python build/routes.py --dataset pessoas --top 1000   # amplia as rotas rodoviárias (OSRM, ~1 req/s); ver aviso abaixo
+```
+Os ZIPs oficiais ficam na raiz (não são versionados como CSV). `build/config.json` lista os cenários (`id`, `label`, ZIPs); com mais de um cenário de **mesmo zoneamento** o dashboard habilita "Comparar com". `build/validate.py` garante que o HTML gerado bate com os CSVs (14 verificações no modo completo).
+
+## Fontes e proveniência
+- **Matrizes OD**: EPL — Plano Nacional de Logística 2035 (https://portal.epl.gov.br/plano-nacional-de-logistica-2035; ONTL: https://ontl.epl.gov.br/planejamento-pnl-2035/). Os ZIPs foram recebidos diretamente; **a URL exata de download não foi confirmada**. `data/manifest.json` registra SHA-256, tamanho e conteúdo de cada ZIP e a data do build — preencha `fonte.url_download_exata` em `build/config.json` quando souber.
+- **Coordenadas dos municípios**: pacote npm [`municipios-brasil`](https://www.npmjs.com/package/municipios-brasil) 0.2.1 (MIT), baseado em dados do IBGE.
+- **Malhas UF e município**: API de malhas do IBGE (qualidade mínima), simplificadas no build.
+- **Demais países** (contorno e nomes): [Natural Earth](https://www.naturalearthdata.com/) 50m, domínio público.
+- **Zonas do exterior** (19): pontos aproximados definidos manualmente — só ilustrativos.
+- **Bibliotecas**: Leaflet 1.9.4 (BSD-2), D3 7.8.5 (ISC), d3-sankey 0.12.3 (BSD-3); fontes Space Grotesk, Inter, IBM Plex Mono (OFL). URL e SHA-256 em `vendor/MANIFEST.json`.
+- **Tiles opcionais**: CARTO, Esri e OpenStreetMap (escolha no seletor; o OSM recusa pedidos sem Referer, como arquivos abertos por duplo clique).
+- **Rotas**: OSRM sobre OpenStreetMap (© contribuidores do OSM, ODbL).
+
+## Limitações e achados sobre os dados
+1. **A matriz de pessoas fornecida é parcial.** O CSV tem 76.009 linhas; o dicionário de dados declara 2.343.962 (matriz densa 1.531²). Só ~3,2% dos pares estão presentes e 475 UTPs nunca são origem. Consequência: **entradas, saldos e totais por UTP de pessoas estão subestimados/assimétricos**. O dashboard mostra um aviso. Confirme com a EPL se existe o arquivo completo. (A matriz de cargas confere com o dicionário: 31.236.921 linhas, 2.571.162 não-zero.)
+2. Um par repetido no CSV de pessoas (UTP 452→130195) é somado.
+3. **Distâncias são em linha reta** entre pontos de referência (sede da UTP / município da zona) e **excluem o exterior**. A rota rodoviária só existe para os pares pré-calculados (ou online).
+4. **Rotas rodoviárias**: o servidor público do OSRM é só para demonstração (≈1 req/s, sem garantia). O modo "pré-calculada" não depende dele. Para uso institucional em volume, suba um OSRM próprio (extrato do Brasil do OSM) e use `--osrm http://localhost:5000`.
+6. Só existe o cenário referencial 2035. A comparação de cenários foi testada com um cenário sintético (×1,15), não com dados reais.
+7. Valores são projeção do cenário referencial, não dado observado.
+
+## Estrutura
+```
+dist/matriz_od.html        # o produto (gerado)
+src/                       # template, CSS e JS do front-end
+build/                     # build.py, validate.py, routes.py, fetch_geo.py, config.json
+data/geo|routes|overlays   # insumos geográficos, rotas pré-calculadas, camadas GeoJSON
+data/manifest.json         # proveniência (hashes) do último build
+vendor/                    # bibliotecas e fontes embutidas
+legado/                    # dashboards antigos (dependiam de CDN)
+CLAUDE.md                  # guia para o Claude Code / desenvolvedores
+```
 
 ## Licença
-
-Este repositório não define uma licença própria para os dados — os dados de origem (PNL/EPL) são informação pública governamental; consulte o [Portal EPL](https://portal.epl.gov.br/) para os termos de uso oficiais. O código dos dashboards pode ser reutilizado livremente; as bibliotecas de terceiros (D3, D3-Sankey, Leaflet, municipios-brasil) mantêm suas próprias licenças (todas permissivas: BSD/ISC/MIT).
+O código deste projeto pode ser reutilizado livremente. Os dados de origem (PNL/EPL) são informação pública governamental — consulte o [Portal EPL](https://portal.epl.gov.br/) para os termos oficiais. Bibliotecas e dados de terceiros mantêm suas licenças (MIT, BSD, ISC, OFL, ODbL).
