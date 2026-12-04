@@ -94,6 +94,10 @@ function wire() {
   $('mode-select').addEventListener('change', (e) => { state.mode = e.target.value; render(); });
   $('metric-select').addEventListener('change', (e) => { state.metric = e.target.value; render(); });
   $('route-select').addEventListener('change', (e) => { state.route = e.target.value; render(); });
+  $('filters-btn').addEventListener('click', () => {      // celular: filtros recolhidos para o mapa aparecer logo
+    const o = $('view-od').classList.toggle('filters-open');
+    $('filters-btn').setAttribute('aria-expanded', o); $('filters-btn').textContent = o ? '✕ Fechar filtros' : '⚙ Filtros e opções';
+  });
   $('topn-input').addEventListener('change', (e) => { const n = Math.max(1, Math.min(500, Math.round(+e.target.value) || state.topN)); state.topN = n; state.rankN = n; e.target.value = n; render(); });
   $('scn-select').addEventListener('change', (e) => { state.scn = e.target.value; if (state.cmp === state.scn) state.cmp = ''; render(); });
   $('cmp-select').addEventListener('change', (e) => { state.cmp = e.target.value; render(); });
@@ -108,7 +112,7 @@ function wire() {
   $('export-btn').addEventListener('click', (e) => { e.stopPropagation(); const o = menu.classList.toggle('open'); $('export-btn').setAttribute('aria-expanded', o); });
   document.addEventListener('click', () => { menu.classList.remove('open'); $('export-btn').setAttribute('aria-expanded', 'false'); });
   menu.querySelectorAll('[data-exp]').forEach((b) => b.addEventListener('click', () => {
-    ({ 'csv-rank': exportCSVRank, 'csv-uf': exportCSVMatrix, 'csv-ufsum': exportCSVSummary, 'png-map': exportPngMap, 'png-sankey': exportPngSankey, print: () => window.print() })[b.dataset.exp]();
+    ({ 'csv-rank': exportCSVRank, 'csv-uf': exportCSVMatrix, 'csv-ufsum': exportCSVSummary, 'png-map': exportPngMap, 'png-sankey': exportPngSankey, report: openReport, print: () => window.print() })[b.dataset.exp]();
   }));
 
   $('overlay-add').addEventListener('click', () => $('overlay-file').click());

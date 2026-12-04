@@ -14,6 +14,8 @@
   <div class="track"><div class="bar-fill" id="loading-bar"></div></div>
 </div>
 
+<img id="antt-logo-src" class="hidden" alt="" src="data:image/png;base64,{{LOGO}}">
+
 <div class="app">
   <header class="top">
     <div>
@@ -39,6 +41,7 @@
       <div class="menu" id="export-menu">
         <button class="btn" id="export-btn" aria-haspopup="true" aria-expanded="false">⭳ Exportar</button>
         <div class="menu-list" role="menu">
+          <button role="menuitem" data-exp="report">PDF · relatório formatado</button>
           <button role="menuitem" data-exp="csv-rank">CSV · ranking atual</button>
           <button role="menuitem" data-exp="csv-uf">CSV · matriz UF × UF</button>
           <button role="menuitem" data-exp="csv-ufsum">CSV · resumo por UF</button>
@@ -64,6 +67,7 @@
         <button data-dir="origem" class="active" aria-pressed="true">Origem</button>
         <button data-dir="destino" aria-pressed="false">Destino</button>
       </div>
+      <button class="btn only-mobile" id="filters-btn" type="button" aria-expanded="false">⚙ Filtros e opções</button>
       <label class="field"><span id="cat-label">Modal</span><select class="sel" id="cat-select"></select></label>
       <label class="field"><span>UF/região de origem</span><select class="sel" id="fo-select"></select></label>
       <label class="field"><span>UF/região de destino</span><select class="sel" id="fd-select"></select></label>
@@ -122,7 +126,7 @@
         <div class="panel-head"><div>
           <div class="panel-title" id="sankey-title">Fluxo por modal</div>
           <div class="panel-sub" id="sankey-sub">—</div></div></div>
-        <svg id="sankey-svg" viewBox="0 0 640 440" role="img" aria-label="Diagrama de Sankey dos maiores fluxos; os mesmos dados estão no ranking abaixo"></svg>
+        <div class="sankey-scroll"><svg id="sankey-svg" viewBox="0 0 640 440" role="img" aria-label="Diagrama de Sankey dos maiores fluxos; os mesmos dados estão no ranking abaixo"></svg></div>
         <div class="legend-row" id="cat-legend"></div>
       </div>
     </div>
