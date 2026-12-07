@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-06T21:43:36",
+ "gerado_em": "2026-12-06T22:11:01",
  "versao_build": "2.0.0",
  "fonte": {
   "orgao": "EPL — Empresa de Planejamento e Logística S.A. (Plano Nacional de Logística 2035)",
@@ -131,8 +131,8 @@
  ],
  "saida": {
   "matriz_od.html": {
-   "sha256": "61f060a75c359dd3856922ddbe0745f21d141c86dfe5bbf8edeab94d2e9089b9",
-   "bytes": 17304257
+   "sha256": "ab460175bd6b0bd3634849d761da6193fe9321ff0d60f813409f0c96041b5039",
+   "bytes": 17308393
   }
  },
  "avisos": [

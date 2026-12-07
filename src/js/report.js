@@ -37,7 +37,48 @@ function reportRows(ctx) {
   const ds = ctx.ds, list = state.unit == null ? ctx.topNational : ctx.conns;
   return list.slice(0, Math.min(state.topN, REPORT_MAX_ROWS)).map((t) => ({
     name: state.unit == null ? `${ds.name[t.o]} → ${ds.name[t.d]}` : ds.name[t.other], val: t.val, km: ctx.S.dist[t.e],
+    a: ctx.S.o[t.e], b: ctx.S.d[t.e],
   }));
+}
+
+// ---- rodovias de cada par: embutidas (META.rodovias, build/roads.py) ou consulta online pedida pelo usuário
+function reportRoads(ds, rows) {
+  rows.forEach((r) => {
+    r.ext = ds.uf[r.a] < 0 || ds.uf[r.b] < 0; if (r.ext) return;
+    const x = ds.id[r.a], y = ds.id[r.b], v = (META.rodovias || {})[Math.min(x, y) + '-' + Math.max(x, y)];
+    if (v) r.road = { km: v[0], min: v[1], refs: v[2] };
+  });
+}
+const roadsMissing = (rows) => rows.filter((r) => !r.ext && !r.road);
+function reportRoadsText(r) {
+  if (r.ext) return 'par com o exterior: sem rota rodoviária';
+  if (!r.road) return r.fail ? 'rota não obtida na consulta online' : 'rodovias não disponíveis neste arquivo';
+  const main = r.road.refs.filter((x) => x[1] >= r.road.km * 0.02), list = (main.length ? main : r.road.refs).slice(0, 8);   // trechos < 2% do percurso são acessos e marginais
+  return list.length ? list.map((x) => `<b>${escapeHtml(x[0])}</b> (${fmtInt(x[1])} km)`).join(' · ') : 'percurso só por vias sem código de rodovia';
+}
+function reportTable(ds, rows) {
+  return `<table class="r-table"><thead><tr><th>#</th><th>${state.unit == null ? 'Origem → destino' : 'Município / zona'} e rodovias do percurso</th><th>${escapeHtml(ds.unitLabel)}</th><th>km (linha reta)</th><th>km (rodovia)</th></tr></thead><tbody>` +
+    rows.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.name)}<span class="r-roads">${reportRoadsText(r)}</span></td><td>${fmtInt(r.val)}</td><td>${r.km >= 0 ? fmtInt(r.km) : '–'}</td><td>${r.road ? fmtInt(r.road.km) : '–'}</td></tr>`).join('') +
+    `</tbody></table><p class="r-small">Rodovias do caminho mais rápido de automóvel entre as sedes (OSRM sobre OpenStreetMap), da maior para a menor extensão; trechos menores que 2% do percurso foram omitidos e "/" indica trecho com mais de um código. É um percurso de referência, calculado em um sentido: não é a rota observada nem o itinerário das linhas${ds.key === 'pessoas' ? ', e o volume inclui os modais selecionados, mesmo os não rodoviários' : ', e o volume pode seguir por outros modos de transporte'}.</p>`;
+}
+async function fetchMissingRoads(ds, rows) {
+  const btn = $('r-roads'), miss = roadsMissing(rows).slice(0, LIVE_MAX), host = $('report'); let n = 0;
+  btn.disabled = true;
+  for (const r of miss) {
+    if ($('report') !== host) return;   // relatório fechado no meio
+    btn.textContent = `Buscando rodovias… ${++n}/${miss.length}`;
+    const v = await liveRoute(ds.key, ds, r.a, r.b);
+    if (v) r.road = { km: v.km, min: v.min, refs: v.refs }; else r.fail = true;
+  }
+  if ($('report') !== host) return;
+  $('r-tblbox').innerHTML = reportTable(ds, rows);
+  updateRoadsBtn(rows);
+  if (miss.some((r) => r.fail && !r.road)) toast('Algumas rotas não foram obtidas (sem internet ou servidor ocupado)');
+}
+function updateRoadsBtn(rows) {
+  const btn = $('r-roads'), n = roadsMissing(rows).length;
+  btn.disabled = false; btn.style.display = n ? '' : 'none';
+  btn.textContent = `Buscar rodovias de ${n} ${n === 1 ? 'par' : 'pares'} (online)`;
 }
 
 function reportBars(rows, color) {
@@ -104,13 +145,14 @@ async function openReport() {
   if (state.view === 'agg') { toast('Abra a aba Pessoas ou Cargas para gerar o relatório'); return; }
   closeReport(); toast('Montando o relatório…');
   const cap = await reportCapture(), ctx = cap.ctx, ds = ctx.ds, f = reportFilters(ds), rows = reportRows(ctx);
+  reportRoads(ds, rows);
   const now = new Date(), quando = now.toLocaleDateString('pt-BR') + ' ' + now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const unit = state.unit != null ? ds.name[state.unit] : 'Brasil';
   const sec = (title, tag, body) => `<section class="r-card"><div class="r-head"><span>${title}</span><span>${escapeHtml(tag || '')}</span></div><div class="r-body">${body}</div></section>`;
   const div = document.createElement('div');
   div.id = 'report';
   div.innerHTML = `
-  <div class="r-toolbar"><button type="button" class="r-btn primary" id="r-print">Imprimir / salvar em PDF</button><button type="button" class="r-btn" id="r-close">Fechar</button></div>
+  <div class="r-toolbar"><button type="button" class="r-btn primary" id="r-print">Imprimir / salvar em PDF</button><button type="button" class="r-btn" id="r-roads" title="Consulta o servidor público OSRM (cerca de 1 par por segundo)"></button><button type="button" class="r-btn" id="r-close">Fechar</button></div>
   <div class="r-page">
     <header class="r-top"><img src="${$('antt-logo-src').src}" alt="ANTT — Agência Nacional de Transportes Terrestres">
       <div><b>Matriz Origem–Destino · ${escapeHtml(META.pnl)}</b><span>Inteligência de Planejamento · gerado em ${quando}</span></div></header>
@@ -121,13 +163,15 @@ async function openReport() {
     ${sec('COMPOSIÇÃO POR ' + (ds.key === 'pessoas' ? 'MODAL' : 'CATEGORIA DE CARGA'), ds.unitLabel, reportBars(reportComposition(ctx), '#00509a'))}
     ${sec(escapeHtml(cap.skTitle).toUpperCase(), cap.skSub, `<div class="r-sankey">${cap.sankey}</div><div class="r-legend">${cap.catLegend}</div>`)}
     ${rows.length ? sec(state.unit == null ? 'MAIORES PARES ORIGEM–DESTINO' : (state.dir === 'origem' ? 'PRINCIPAIS DESTINOS' : 'PRINCIPAIS ORIGENS'), `${rows.length} itens`,
-      reportBars(rows.slice(0, 20), '#227a43') + `<table class="r-table"><thead><tr><th>#</th><th>${state.unit == null ? 'Origem → destino' : 'Município / zona'}</th><th>${escapeHtml(ds.unitLabel)}</th><th>km (linha reta)</th></tr></thead><tbody>` +
-      rows.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.name)}</td><td>${fmtInt(r.val)}</td><td>${r.km >= 0 ? fmtInt(r.km) : '–'}</td></tr>`).join('') + '</tbody></table>') : ''}
-    <footer class="r-foot"><b>Fontes:</b> matrizes OD — ${escapeHtml(META.fonte_curta)}; malhas municipais e estaduais — IBGE; demais países — Natural Earth. Documento gerado automaticamente pelo painel; não constitui manifestação oficial da Agência.</footer>
+      reportBars(rows.slice(0, 20), '#227a43') + `<div id="r-tblbox">${reportTable(ds, rows)}</div>`) : ''}
+    <footer class="r-foot"><b>Fontes:</b> matrizes OD — ${escapeHtml(META.fonte_curta)}; malhas municipais e estaduais — IBGE; demais países — Natural Earth; rodovias — © colaboradores do OpenStreetMap, via OSRM. Documento gerado automaticamente pelo painel; não constitui manifestação oficial da Agência.</footer>
   </div>`;
   document.body.appendChild(div);
   document.body.classList.add('report-open');
   document.title = `ANTT - Matriz OD ${META.pnl} - ${unit} - ${f.sc.label}`;   // vira o nome sugerido do PDF
+  updateRoadsBtn(rows);
+  $('r-roads').addEventListener('click', () => fetchMissingRoads(ds, rows));
+  if (state.route === 'live' && roadsMissing(rows).length) fetchMissingRoads(ds, rows);   // consulta online já autorizada na opção de rota
   $('r-close').addEventListener('click', closeReport);
   $('r-print').addEventListener('click', () => window.print());
   div.scrollTop = 0;

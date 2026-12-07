@@ -407,6 +407,8 @@ def main():
         rt = rotas_por_ibge(pes_units)   # municípios ocupam as mesmas posições em pessoas e cargas
         routes = {"rotas_pessoas": rt, "rotas_cargas": rt}
         log(f"  rotas pré-calculadas reaproveitadas: {len(rt['pares'])}")
+    # rodovias por par de municípios (build/roads.py); a chave é o código IBGE, então só vale na base municipal
+    rodovias = (optional_json("data/routes/rodovias.json") or {}).get("pares", {}) if cfg.get("base") == "pnl2050" else {}
     overlays = []
     for p in sorted((ROOT / "data" / "overlays").glob("*.geojson")):
         overlays.append(dict(nome=p.stem, geojson=json.loads(p.read_text(encoding="utf-8"))))
@@ -415,7 +417,7 @@ def main():
                 osrm_url=cfg["rotas"]["osrm_url"],
                 ufs=[dict(cd=cd, sg=sg, nm=nm, macro=mc) for cd, sg, nm, mc in UFS],
                 cenarios=scen_meta, pessoas=pes_meta, cargas=car_meta,
-                rotas={k: v for k, v in routes.items() if v}, overlays=overlays)
+                rotas={k: v for k, v in routes.items() if v}, rodovias=rodovias, overlays=overlays)
 
     # ---- HTML
     tpl = read_text(ROOT / "src" / "template.html")

@@ -17,6 +17,7 @@ Testar no navegador: `python -m http.server 8765 --directory dist` (ou `preview_
 - `build/build.py` — lê os ZIPs (`data/raw` **não** é necessário; lê direto do ZIP), junta coordenadas, codifica matrizes, monta o HTML, grava `data/manifest.json`. Cache das matrizes em `build/cache/` (chave = SHA-256 dos ZIPs).
 - `build/validate.py` — teste de integridade HTML × CSV (pares, somas por categoria, totais por zona, valor exato de cada par de pessoas, unidades sem coordenada, ausência de dependência externa). **Rodar após qualquer mudança no build.**
 - `build/routes.py` — rotas OSRM para os maiores pares → `data/routes/rotas_*.json`.
+- `build/roads.py` — rodovias (códigos BR/UF e km) por par de municípios → `data/routes/rodovias.json` (chave IBGE crescente), embutidas em `META.rodovias` na versão 2050; o relatório lista por par e tem botão para buscar online os que faltam (`reportRoads`, `fetchMissingRoads`).
 - `data/geo/` — `municipios_coords.csv` (npm municipios-brasil, MIT), `malha_uf.json`/`malha_mun.json` (IBGE, simplificadas), `intl_zones.json` (coordenadas manuais das 19 zonas do exterior), `malha_mundo.json` (demais países: contorno + nome pt-BR, Natural Earth 50m, domínio público; hachura via `<pattern>` no SVG do renderer `pWorld`).
 - `data/overlays/*.geojson` — camadas extras embutidas (SNV, concessões…). Ver `data/overlays/README.md`.
 - `vendor/` — Leaflet, D3, d3-sankey, fontes (base64) e `MANIFEST.json` com URL/SHA-256 de cada um.

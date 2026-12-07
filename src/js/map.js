@@ -298,6 +298,11 @@ function arcPoints(a, b, steps = 28) {
   return pts;
 }
 
+// 'SP-060; BR-116' -> 'BR-116/SP-060' (federal primeiro); só códigos de rodovia. Mesma regra de build/roads.py
+function normRef(ref) {
+  const rs = new Set((ref || '').split(';').map((r) => r.trim().toUpperCase().replace(/\s+/g, '-')).filter((r) => /^[A-Z]{2,4}-\d{2,4}[A-Z]?$/.test(r)));
+  return [...rs].sort((a, b) => (b.startsWith('BR-') - a.startsWith('BR-')) || (a < b ? -1 : 1)).join('/');
+}
 const _liveRoutes = new Map();   // key -> Promise<{km,min,poly}|null>
 let _liveQueue = Promise.resolve();
 function liveRoute(dsKey, ds, i, j) {
@@ -312,14 +317,15 @@ function liveRoute(dsKey, ds, i, j) {
       if (j.code !== 'Ok') return null;
       const rt = j.routes[0];
       // rodovias da rota: distância acumulada por ref (ex.: BR-381) ou, sem ref, pelo nome da via; trechos sem nome ficam de fora
-      const acc = new Map();
+      const acc = new Map(), refs = new Map();
       for (const leg of rt.legs) for (const st of leg.steps || []) {
         const label = st.ref ? st.ref.split(';')[0].trim() : (st.name || '').trim();
         if (label && st.distance > 0) acc.set(label, (acc.get(label) || 0) + st.distance);
+        const rf = normRef(st.ref); if (rf) refs.set(rf, (refs.get(rf) || 0) + st.distance / 1000);
       }
       const roads = [...acc].map(([n, d]) => ({ n, km: d / 1000 })).sort((a, b) => b.km - a.km);
-      return { km: rt.distance / 1000, min: rt.duration / 60, pts: decodePolyline(rt.geometry), roads };
-    } catch (e) { return null; }
+      return { km: rt.distance / 1000, min: rt.duration / 60, pts: decodePolyline(rt.geometry), roads, refs: [...refs].filter((r) => r[1] >= 1).sort((a, b) => b[1] - a[1]) };
+    } catch (e) { _liveRoutes.delete(key); return null; }   // falha de rede: permite tentar de novo
   }));
   _liveRoutes.set(key, p);
   return p;
