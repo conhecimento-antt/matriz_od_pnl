@@ -36,14 +36,12 @@ function syncControls() {
   document.querySelectorAll('#dir-toggle button').forEach((b) => { const on = b.dataset.dir === state.dir; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String((state.view === 'agg' ? 'agg' : state.ds) === b.dataset.tab)));
   const multi = META.cenarios.length > 1;
-  $('scn-wrap').classList.toggle('hidden', !multi); $('cmp-wrap').classList.toggle('hidden', !multi);
+  $('scn-wrap').classList.toggle('hidden', !multi); 
   if (multi) {
     const hz = META.rotulo_cenario === 'HORIZONTE';
     $('scn-wrap').firstElementChild.textContent = hz ? 'Horizonte' : 'Cenário';
-    $('cmp-wrap').firstElementChild.textContent = hz ? 'Comparar com horizonte' : 'Comparar com';
     $('scn-select').innerHTML = META.cenarios.map((c) => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
-    $('cmp-select').innerHTML = '<option value="">— nenhum —</option>' + META.cenarios.filter((c) => c.id !== state.scn).map((c) => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
-    $('scn-select').value = state.scn; $('cmp-select').value = state.cmp;
+    $('scn-select').value = state.scn;
   }
 }
 

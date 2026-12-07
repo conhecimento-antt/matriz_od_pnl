@@ -5,8 +5,8 @@ const state = {
   unit: null, dir: 'origem', cat: 'total', fo: '', fd: '', inter: false,   // inter: só pessoas, origem e destino em UFs/países diferentes
   mode: 'pontos', metric: 'saidas', route: 'off', tiles: '',
   theme: 'dark',   // padrão fixo; a escolha do botão fica salva por navegador
-  topN: 15,    // quantidade exibida: linhas do mapa, Sankey e ranking
-  rankN: 15,
+  topN: 10,    // quantidade exibida: linhas do mapa, Sankey e ranking
+  rankN: 10,
   agg: { ds: 'pessoas', cat: 'total', level: 'uf' },
 };
 try { const t = localStorage.getItem('od-theme'); if (t) state.theme = t; } catch (e) { /* storage bloqueado */ }
@@ -43,7 +43,7 @@ function hashToState() {
   if (v === 'agg') state.view = 'agg'; else if (v === 'cargas' || v === 'pessoas') { state.view = 'od'; state.ds = v; }
   const has = (id) => META.cenarios.some((c) => c.id === id);
   if (p.get('s') && has(p.get('s'))) state.scn = p.get('s');
-  if (p.get('cmp') && has(p.get('cmp'))) state.cmp = p.get('cmp');
+  // comparação de horizontes removida da interface: links antigos com cmp= são ignorados
   const ds = curDs();
   if (p.get('u') != null && ds.idToIdx.has(+p.get('u'))) state.unit = ds.idToIdx.get(+p.get('u'));
   if (p.get('r') === 'destino') state.dir = 'destino';

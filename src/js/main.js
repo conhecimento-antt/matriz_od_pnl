@@ -102,7 +102,6 @@ function wire() {
   });
   $('topn-input').addEventListener('change', (e) => { const n = Math.max(1, Math.min(500, Math.round(+e.target.value) || state.topN)); state.topN = n; state.rankN = n; e.target.value = n; render(); });
   $('scn-select').addEventListener('change', (e) => { state.scn = e.target.value; if (state.cmp === state.scn) state.cmp = ''; render(); });
-  $('cmp-select').addEventListener('change', (e) => { state.cmp = e.target.value; render(); });
   $('agg-ds').addEventListener('change', (e) => { state.agg.ds = e.target.value; state.agg.cat = 'total'; render(); });
   $('agg-cat').addEventListener('change', (e) => { state.agg.cat = e.target.value; render(); });
   $('agg-level').addEventListener('change', (e) => { state.agg.level = e.target.value; render(); });

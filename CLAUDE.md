@@ -48,13 +48,13 @@ Cada dataset/cenário é um bloco gzip+base64 de colunas little-endian: `o`(u16)
 9. `data/routes/*.json` usa **índices do zoneamento 2035**; o build 2050 reindexa por município (`rotas_por_ibge`) e `validate_pnl2050.py` confere os extremos. Fonte da base 2050: Infra S.A./Ministério dos Transportes (`fonte_curta` no config), não EPL.
 
 ## Estado do roadmap
-Feitos: offline (libs/fontes/malha embutidas), pipeline reprodutível, painel único Pessoas/Cargas/UF, indicadores (dist. média, volume×km, concentração, saldo, intra-UF), filtros UF/região origem→destino, matriz UF×UF e corredores, coroplético UF/município (escala p98), pontos que escalam com zoom, tema claro/impressão, exportação (CSV, PNG mapa/Sankey, PDF via impressão), link com estado (`#hash`), comparação de cenários (pipeline aceita N cenários com mesmo zoneamento), rotas rodoviárias (pré-calculadas + OSRM online opcional), camadas GeoJSON, validação automática, manifesto de proveniência.
+Feitos: offline (libs/fontes/malha embutidas), pipeline reprodutível, painel único Pessoas/Cargas/UF, indicadores (dist. média, volume×km, concentração, saldo, intra-UF), filtros UF/região origem→destino, matriz UF×UF e corredores, coroplético UF/município (escala p98), pontos que escalam com zoom, tema claro/impressão, exportação (CSV, PNG mapa/Sankey, PDF via impressão), link com estado (`#hash`), comparação de cenários (código mantido, **seletor removido da interface a pedido**), rotas rodoviárias (pré-calculadas + OSRM online opcional), camadas GeoJSON, validação automática, manifesto de proveniência.
 Não feito / a decidir: **item 3 do roadmap (separar código de dados por fetch) — excluído a pedido**; camadas oficiais SNV/ferrovias/concessões ANTT (mecanismo pronto, dados não embutidos); atribuição de demanda à rede inteira / carga por trecho (**removida a pedido**); só existe o cenário referencial 2035 (comparação testada com cenário sintético).
 
 ## Convenções de código
 - JS vanilla + D3 v7 + Leaflet 1.9; sem framework/bundler.
 - Pontos neutros viram "+" (canvas, `options.plus` em `L.Canvas._updateCircle`) quando há unidade selecionada ou filtro geográfico; a rota mais frequente (vermelha) é sempre trazida para a frente (`MAP.topLine`).
 - Canvas do Leaflet: **um único renderer interativo** (`MAP.rMain`) — canvases sobrepostos bloqueiam eventos do de baixo; fluxos ficam em SVG (`pFlows`) acima.
-- `state.topN` (campo "Qtde exibida", hash `n`, padrão 15) controla linhas do mapa (`ctx.top`), Sankey (máx. `SK_MAX`=40) e ranking (`rankN`); rotas online só até `LIVE_MAX`=50.
+- `state.topN` (campo "Qtde exibida", hash `n`, padrão 10) controla linhas do mapa (`ctx.top`), Sankey (máx. `SK_MAX`=40) e ranking (`rankN`); rotas online só até `LIVE_MAX`=50.
 - `state.inter` (seletor "Abrangência", hash `i=1`, só pessoas): exclui pares da mesma UF em `conns`/`topPairs`/`passAll`/indicadores/relatório (`interOn`, `sameUF`). Não afeta a visão UF & corredores. A base de pessoas não tem exterior.
 - Mudou algo em `state`? Atualize `stateToHash`/`hashToState`.
