@@ -13,7 +13,7 @@ function aggGroups(level, hasExterior) {
 
 function computeAgg(dsKey = state.agg.ds, cat = state.agg.cat, level = state.agg.level) {
   const ds = DS[dsKey], S = ds.scn[state.scn], cs = catSel(ds, cat);
-  const p = passAll(ds, S, cs, '', ''), K = N_UF + 1;
+  const p = passAll(ds, S, cs, '', '', false), K = N_UF + 1;
   const hasEx = ds.key === 'cargas';
   const groups = aggGroups(level, hasEx), G = groups.length;
   const gi = new Int16Array(K).fill(-1);
@@ -53,7 +53,7 @@ function renderAgg() {
       .attr('tabindex', v > 0 ? 0 : null).attr('role', 'button').attr('aria-label', `${groups[a].name} para ${groups[b].name}: ${fmtInt(v)}`)
       .on('click', () => applyPair(groups[a].key, groups[b].key))
       .on('keydown', (ev) => { if (ev.key === 'Enter') applyPair(groups[a].key, groups[b].key); })
-      .append('title').text(`${groups[a].name} → ${groups[b].name}\n${fmtInt(v)} ${ul}` + (v > 0 ? `\ndist. média ${fmtInt(MD[a * G + b] / v)} km` : ''));
+      .append('title').text(`${groups[a].name} → ${groups[b].name}\n${fmtInt(v)} ${ul}` + (MV[a * G + b] > 0 ? `\ndist. média ${fmtInt(MD[a * G + b] / MV[a * G + b])} km` : ''));
   }
 
   // --- corredores
@@ -79,7 +79,7 @@ function renderSumTable() {
     return (typeof x === 'string' ? x.localeCompare(y, 'pt-BR') : x - y) * _sumSort.dir;
   });
   tbl.innerHTML = `<thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" tabindex="0" aria-sort="${_sumSort.key === k ? (_sumSort.dir > 0 ? 'ascending' : 'descending') : 'none'}">${l}${_sumSort.key === k ? (_sumSort.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>` +
-    rows.map((r) => `<tr><td>${escapeHtml(r.name)}</td><td>${fmtShort(r.out)}</td><td>${fmtShort(r.inn)}</td><td class="${r.saldo >= 0 ? 'pos' : 'neg'}">${fmtSigned(r.saldo)}</td><td>${fmtPct(r.intraPct)}</td><td>${fmtInt(r.avgKm)} km</td><td>${fmtShort(r.tkm)}</td></tr>`).join('') + '</tbody>';
+    rows.map((r) => `<tr><td>${escapeHtml(r.name)}</td><td>${fmtShort(r.out)}</td><td>${fmtShort(r.inn)}</td><td class="${r.saldo >= 0 ? 'pos' : 'neg'}">${fmtSigned(r.saldo)}</td><td>${fmtPct(r.intraPct)}</td><td>${r.avgKm > 0 ? fmtInt(r.avgKm) + ' km' : '—'}</td><td>${fmtShort(r.tkm)}</td></tr>`).join('') + '</tbody>';
   tbl.querySelectorAll('th').forEach((th) => {
     const go = () => { const k = th.dataset.k; _sumSort = { key: k, dir: _sumSort.key === k ? -_sumSort.dir : (k === 'label' ? 1 : -1) }; renderSumTable(); };
     th.addEventListener('click', go); th.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });

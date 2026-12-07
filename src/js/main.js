@@ -64,6 +64,7 @@ async function render() {
   $('map-sub').textContent = state.unit == null
     ? (ch ? `${METRIC_LABEL[state.metric]} por ${state.mode === 'uf' ? 'UF' : ds.key === 'pessoas' ? (PES_MUN ? 'município' : 'município (valor da UTP)') : 'zona'}` : `todos os ${ds.key === 'pessoas' ? 'municípios' : 'pontos'} · nenhuma unidade selecionada`)
     : `${ds.name[state.unit]} · ${state.dir === 'origem' ? 'principais destinos' : 'principais origens'} (${ctx.top.length}) · ${state.route === 'off' ? 'linhas de desejo' : 'rotas rodoviárias'}`;
+  $('map-sub').textContent += interLabel(ds);
   mapRender(ctx);
   renderSankey(ctx); renderCatLegend(ds); renderMapLegendRow();
   renderIndicators(ctx); renderRanking(ctx);
@@ -90,7 +91,8 @@ function wire() {
   $('cat-select').addEventListener('change', (e) => { state.cat = e.target.value; render(); });
   $('fo-select').addEventListener('change', (e) => { state.fo = e.target.value; render(); });
   $('fd-select').addEventListener('change', (e) => { state.fd = e.target.value; render(); });
-  $('clear-btn').addEventListener('click', () => { MAP.fitPending = true; state.unit = null; state.fo = state.fd = ''; state.rankN = state.topN; $('search-input').value = ''; render(); });
+  $('inter-select').addEventListener('change', (e) => { state.inter = e.target.value === '1'; state.rankN = state.topN; render(); });
+  $('clear-btn').addEventListener('click', () => { MAP.fitPending = true; state.unit = null; state.fo = state.fd = ''; state.cat = 'total'; state.inter = false; state.rankN = state.topN; $('search-input').value = ''; render(); });
   $('mode-select').addEventListener('change', (e) => { state.mode = e.target.value; render(); });
   $('metric-select').addEventListener('change', (e) => { state.metric = e.target.value; render(); });
   $('route-select').addEventListener('change', (e) => { state.route = e.target.value; render(); });

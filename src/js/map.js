@@ -32,7 +32,7 @@ function initMap() {
     preferCanvas: true, worldCopyJump: false, attributionControl: true });
   MAP.map = map;
   map.attributionControl.setPrefix(false);
-  map.attributionControl.addAttribution('Malhas © IBGE · dados OD © EPL/' + META.pnl);
+  map.attributionControl.addAttribution('Malhas © IBGE · dados OD: ' + META.fonte_curta);
   [['pWorld', 200], ['pBase', 210], ['pMain', 300], ['pFlows', 450], ['pSel', 620]]
     .forEach(([n, z]) => { map.createPane(n).style.zIndex = z; });
   const cv = (pane) => L.canvas({ pane, padding: 0.4 });
@@ -169,7 +169,7 @@ function updateDotSizes() {
 function importancePct(ds, S) {
   const key = ds.key + '|' + S.id + '|' + MAP.points.length;
   if (MAP._imp && MAP._imp.key === key) return MAP._imp.pct;
-  const p = passAll(ds, S, -1, '', ''), members = ds.key === 'pessoas' ? ds.meta.units.n : null;
+  const p = passAll(ds, S, -1, '', '', false), members = ds.key === 'pessoas' ? ds.meta.units.n : null;
   const w = MAP.points.map((pt) => (p.out[pt.unit] + p.inn[pt.unit]) / (members ? Math.max(1, members[pt.unit]) : 1));
   const idx = w.map((_, i) => i).sort((x, y) => w[y] - w[x]);
   const pct = new Float32Array(w.length); idx.forEach((i, r) => { pct[i] = r / w.length; });

@@ -9,7 +9,7 @@ function distUnit(ds) { return ds.key === 'pessoas' ? 'pax·km/ano' : 't·km/ano
 // ---------------- controles ----------------
 function fillFilterSelect(sel, ds) {
   const cur = sel.value;
-  const opts = ['<option value="">Brasil (todos)</option>', '<optgroup label="Macrorregiões">' +
+  const opts = ['<option value="">Todas</option>', '<optgroup label="Macrorregiões">' +
     MACROS.map((m) => `<option value="macro:${m}">${m}</option>`).join('') + '</optgroup>',
     '<optgroup label="Unidades da Federação">' +
     UFS.map((u, i) => [u, i]).sort((a, b) => a[0].nm.localeCompare(b[0].nm, 'pt-BR'))
@@ -29,6 +29,7 @@ function syncControls() {
   $('cat-label').textContent = ds.key === 'pessoas' ? 'Modal' : 'Categoria de carga';
   fillFilterSelect($('fo-select'), ds); fillFilterSelect($('fd-select'), ds);
   $('fo-select').value = state.fo; $('fd-select').value = state.fd;
+  $('inter-select').value = state.inter ? '1' : ''; $('inter-wrap').classList.toggle('hidden', ds.key !== 'pessoas');
   $('mode-select').value = state.mode; $('metric-select').value = state.metric;
   $('route-select').value = state.route; $('topn-input').value = state.topN;
   $('metric-wrap').classList.toggle('hidden', state.mode === 'pontos');
@@ -62,9 +63,14 @@ function renderHeader(ds, S) {
   const partial = inf.linhas_dicionario && inf.linhas_csv < 0.9 * inf.linhas_dicionario;
   nt.classList.toggle('hidden', !partial);
   if (partial) nt.innerHTML = `<b>Atenção — dados parciais:</b> o arquivo de ${ds.key} fornecido tem ${fmtInt(inf.linhas_csv)} linhas, mas o dicionário de dados declara ${fmtInt(inf.linhas_dicionario)} (matriz densa ${fmtInt(ds.n)}²). Só ${nf1.format(inf.n / (ds.n * ds.n) * 100)}% dos pares OD estão presentes; totais por unidade, <b>entradas e saldos</b> podem estar subestimados. Confirme o arquivo original junto à EPL.`;
-  $('foot-src').textContent = `Fonte: EPL/${META.pnl} — ${META.rotulo_cenario.toLowerCase()} ` + sc.label + ' · malhas IBGE · coordenadas municípios-brasil (MIT)';
+  const sentido = PES_MUN && ds.key === 'pessoas';
+  if (sentido) { nt.classList.remove('hidden'); nt.innerHTML = `<b>Atenção — aéreo e hidroviário em sentido único:</b> ${AVISO_SENTIDO}`; }
+  $('foot-src').textContent = `Fonte: ${META.fonte_curta} — ${META.rotulo_cenario.toLowerCase()} ` + sc.label + ' · malhas IBGE · coordenadas municípios-brasil (MIT)';
   $('foot-note').textContent = `v${META.versao} · gerado em ${META.gerado_em.slice(0, 10)} · renderizado localmente, sem envio de dados`;
 }
+
+const AVISO_INTER = 'Filtro interestadual/internacional: só viagens entre UFs diferentes. A base de pessoas não traz fluxos com outros países, portanto o resultado cobre apenas o interestadual.';
+const AVISO_SENTIDO = 'na base de origem, cada par de municípios aparece uma só vez nesses dois modais (ex.: no aéreo há Rio de Janeiro → São Paulo, mas não São Paulo → Rio de Janeiro). Nesses modais, some os dois sentidos e não interprete saídas, entradas ou saldo isoladamente; o efeito também entra em "Todos os modais".';
 
 // ---------------- tooltips ----------------
 function catBreakdownHtml(ds, sums, total) {
@@ -244,7 +250,7 @@ function renderSankey(ctx) {
   const catName = cs < 0 ? (ds.key === 'pessoas' ? 'todos os modais' : 'todas as categorias') : ds.cats[cs].l;
   if (state.unit == null) {
     $('sankey-title').textContent = 'Maiores fluxos do país';
-    $('sankey-sub').textContent = `top ${Math.min(skN, ctx.topNational.length)} pares${skN < state.topN ? ' (limite de legibilidade)' : ''} · ${catName} · ${filterLabel(state.fo)} → ${filterLabel(state.fd)}`;
+    $('sankey-sub').textContent = `top ${Math.min(skN, ctx.topNational.length)} pares${skN < state.topN ? ' (limite de legibilidade)' : ''} · ${catName} · ${filterLabel(state.fo)} → ${filterLabel(state.fd)}${interLabel(ds)}`;
     const nodes = new Map(), links = [];
     ctx.topNational.slice(0, skN).forEach((t) => {
       const a = 'o' + t.o, b = 'd' + t.d;
@@ -256,7 +262,7 @@ function renderSankey(ctx) {
   }
   const u = state.unit, top = ctx.top.slice(0, skN);
   $('sankey-title').textContent = ds.key === 'pessoas' ? 'Fluxo por modal' : 'Fluxo por categoria de carga';
-  $('sankey-sub').textContent = `${ds.name[u]} · ${state.dir === 'origem' ? 'saídas' : 'entradas'} · top ${Math.min(skN, ctx.top.length)}${skN < state.topN ? ' (limite de legibilidade)' : ''} · ${catName}`;
+  $('sankey-sub').textContent = `${ds.name[u]} · ${state.dir === 'origem' ? 'saídas' : 'entradas'} · top ${Math.min(skN, ctx.top.length)}${skN < state.topN ? ' (limite de legibilidade)' : ''} · ${catName}${interLabel(ds)}`;
   if (!top.length) return sankeyEmpty(d3.select('#sankey-svg'));
   const nodes = new Map([['c', { id: 'c', name: ds.name[u], color: state.dir === 'origem' ? cO : cD }]]), agg = new Map();
   const cats = cs < 0 ? ds.cats.map((_, k) => k) : [cs];
@@ -291,10 +297,11 @@ function renderMapLegendRow() {
 
 // ---------------- Indicadores ----------------
 function computeUnitIndicators(ctx, u) {
-  const { ds, S, cs } = ctx;
+  const { ds, S, cs } = ctx, mOut = maskFor(ds, state.fd), mIn = maskFor(ds, state.fo), inter = interOn(ds);   // saídas: filtro de destino; entradas: filtro de origem
   const sumDir = (dir) => {
+    const mk = dir === 'o' ? mOut : mIn;
     let tot = 0, tkm = 0, vv = 0, n = 0, intra = 0; const vs = [];
-    const each = (e, other) => { const v = edgeVal(S, cs, e) / ds.scale; if (v <= 0) return; tot += v; if (S.dist[e] >= 0) { tkm += v * S.dist[e]; vv += v; } n++; vs.push(v); if (ds.uf[other] === ds.uf[u] && ds.uf[u] >= 0) intra += v; };
+    const each = (e, other) => { if ((mk && !mk[other]) || (inter && sameUF(ds, u, other))) return; const v = edgeVal(S, cs, e) / ds.scale; if (v <= 0) return; tot += v; if (S.dist[e] >= 0) { tkm += v * S.dist[e]; vv += v; } n++; vs.push(v); if (ds.uf[other] === ds.uf[u] && ds.uf[u] >= 0) intra += v; };
     if (dir === 'o') for (let e = S.oStart[u]; e < S.oStart[u + 1]; e++) each(e, S.d[e]);
     else for (let k = S.dStart[u]; k < S.dStart[u + 1]; k++) { const e = S.dPerm[k]; each(e, S.o[e]); }
     vs.sort((a, b) => b - a);
@@ -306,17 +313,17 @@ function computeUnitIndicators(ctx, u) {
 function indCard(v, l, s, cls) { return `<div class="ind"><div class="v ${cls || ''}">${v}</div><div class="l">${l}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`; }
 function renderIndicators(ctx) {
   const { ds, S, cs } = ctx, ul = ds.unitLabel, cards = [];
-  const catName = cs < 0 ? 'todas as categorias' : ds.cats[cs].l;
+  const catName = cs < 0 ? (ds.key === 'pessoas' ? 'todos os modais' : 'todas as categorias') : ds.cats[cs].l;
   if (state.unit != null) {
     const u = state.unit, r = computeUnitIndicators(ctx, u), saldo = r.inn.tot - r.out.tot;
-    $('ind-sub').textContent = `${ds.name[u]} · ${catName}`;
+    $('ind-sub').textContent = `${ds.name[u]} · ${catName}` + (state.fd ? ` · saídas só para ${filterLabel(state.fd)}` : '') + (state.fo ? ` · entradas só de ${filterLabel(state.fo)}` : '') + interLabel(ds);
     cards.push(indCard(fmtShort(r.out.tot), 'Saídas', ul), indCard(fmtShort(r.inn.tot), 'Entradas', ul),
       indCard(fmtSigned(saldo), 'Saldo (ent. − saí.)', saldo >= 0 ? 'atrator líquido' : 'emissor líquido', saldo >= 0 ? 'pos' : 'neg'),
       indCard(fmtInt(r.out.n) + ' / ' + fmtInt(r.inn.n), 'Destinos / origens', 'conexões com fluxo'),
-      indCard(fmtInt(r.out.avgKm) + ' km', 'Dist. média das saídas', 'ponderada · linha reta'),
+      indCard(r.out.avgKm > 0 ? fmtInt(r.out.avgKm) + ' km' : '–', 'Dist. média das saídas', 'ponderada · linha reta'),
       indCard(fmtShort(r.out.tkm), 'Volume × km (saídas)', distUnit(ds)),
-      indCard(fmtPct(r.out.t1) + ' · ' + fmtPct(r.out.t5) + ' · ' + fmtPct(r.out.t10), 'Concentração top 1·5·10', 'das saídas'),
-      indCard(r.out.tot > 0 ? fmtPct(r.out.intra / r.out.tot * 100) : '–', 'Saídas dentro da própria UF', ''));
+      indCard(fmtPct(r.out.t1) + ' · ' + fmtPct(r.out.t5) + ' · ' + fmtPct(r.out.t10), 'Concentração top 1·5·10', 'das saídas'));
+    if (!interOn(ds)) cards.push(indCard(r.out.tot > 0 ? fmtPct(r.out.intra / r.out.tot * 100) : '–', 'Saídas dentro da própria UF', ''));
     if (state.cmp && DS[state.ds].scn[state.cmp]) {
       const ctx2 = { ...ctx, S: DS[state.ds].scn[state.cmp] }, r2 = computeUnitIndicators(ctx2, u);
       const d = r.out.tot - r2.out.tot;
@@ -324,14 +331,14 @@ function renderIndicators(ctx) {
     }
   } else {
     const p = ctx.pass;
-    $('ind-sub').textContent = `Brasil · ${catName} · ${filterLabel(state.fo)} → ${filterLabel(state.fd)}`;
+    $('ind-sub').textContent = `${catName} · ${filterLabel(state.fo)} → ${filterLabel(state.fd)}${interLabel(ds)}`;
     let tk = 0, vv = 0; for (let i = 0; i < ds.n; i++) { tk += p.tkm[i]; vv += p.outV[i]; }
     const top10 = ctx.topNational.slice(0, 10).reduce((a, t) => a + t.val, 0);
     cards.push(indCard(fmtShort(p.total), 'Volume no filtro', ul), indCard(fmtInt(ctx.nPairsFiltered), 'Pares com fluxo', 'no filtro'),
       indCard(vv > 0 ? fmtInt(tk / vv) + ' km' : '–', 'Dist. média ponderada', 'linha reta'),
       indCard(fmtShort(tk), 'Volume × km', distUnit(ds)),
       indCard(p.total > 0 ? fmtPct(top10 / p.total * 100) : '–', 'Top 10 pares', 'do volume filtrado'),
-      indCard(p.totalAll > 0 ? fmtPct(p.intra / p.totalAll * 100) : '–', 'Fluxo intra-UF', 'sem filtro geográfico'));
+      indCard(p.totalAll > 0 ? fmtPct(p.intra / p.totalAll * 100) : '–', 'Fluxo intra-UF', 'do país, sem filtro geográfico'));
     if (state.cmp && DS[state.ds].scn[state.cmp]) {
       const p2 = passAll(ds, DS[state.ds].scn[state.cmp], cs, state.fo, state.fd), d = p.total - p2.total;
       cards.push(indCard(fmtSigned(d) + (p2.total ? ' (' + fmtSigned(d / p2.total * 100, fmtPct) + ')' : ''), 'Δ volume vs comparação', META.cenarios.find((c) => c.id === state.cmp).label, d >= 0 ? 'pos' : 'neg'));
@@ -339,7 +346,7 @@ function renderIndicators(ctx) {
   }
   $('ind-grid').innerHTML = cards.join('');
   $('ind-note').textContent = 'Distâncias são em linha reta entre os pontos de referência das unidades (' + (PES_MUN ? 'município' : 'sede da UTP / município da zona') + '); a distância rodoviária real é maior. ' +
-    (ds.key === 'pessoas' ? 'Volume × km = pax·km.' : 'Volume × km = t·km; fluxos de/para o exterior ficam fora de distâncias e t·km (o ponto do país/continente é apenas ilustrativo).');
+    (ds.key === 'pessoas' ? 'Volume × km = pax·km.' + (interOn(ds) ? ' ' + AVISO_INTER : '') : 'Volume × km = t·km; fluxos de/para o exterior ficam fora de distâncias e t·km (o ponto do país/continente é apenas ilustrativo). Pares com menos de 0,05 t/ano não entram na contagem de conexões.');
 }
 
 // ---------------- Ranking ----------------
@@ -361,8 +368,8 @@ function renderRanking(ctx) {
   const { ds } = ctx, el = $('rank-list'), rows = rankRows(ctx);
   const catName = ctx.cs < 0 ? (ds.key === 'pessoas' ? 'todos os modais' : 'todas as categorias') : ds.cats[ctx.cs].l;
   $('rank-sub').textContent = state.unit == null
-    ? `maiores pares do país · ${catName} · ${filterLabel(state.fo)} → ${filterLabel(state.fd)}`
-    : `${ds.name[state.unit]} · ${state.dir === 'origem' ? 'top destinos' : 'top origens'} · ${catName} · ${fmtInt(ctx.conns.length)} conexões no filtro`;
+    ? `maiores pares do país · ${catName} · ${filterLabel(state.fo)} → ${filterLabel(state.fd)}${interLabel(ds)}`
+    : `${ds.name[state.unit]} · ${state.dir === 'origem' ? 'top destinos' : 'top origens'} · ${catName} · ${fmtInt(ctx.conns.length)} conexões no filtro${interLabel(ds)}`;
   if (!rows.length) { el.innerHTML = '<div class="empty-state">Nenhum fluxo registrado para esta seleção e filtros.</div>'; $('rank-more').innerHTML = ''; return; }
   const mx = rows[0].val, color = state.dir === 'origem' ? 'var(--destino)' : 'var(--origem)';
   const cmpName = state.cmp ? META.cenarios.find((c) => c.id === state.cmp).label : '';

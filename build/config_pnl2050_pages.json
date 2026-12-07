@@ -8,9 +8,9 @@
   "nivel_pessoas": "municipio",
   "raw_dir": "data/raw/2050",
   "fonte": {
-    "orgao": "EPL — Empresa de Planejamento e Logística S.A. (Plano Nacional de Logística 2050)",
-    "portal": "https://portal.epl.gov.br/",
-    "portal_ontl": "https://ontl.epl.gov.br/",
+    "orgao": "Infra S.A. e Ministério dos Transportes — Plano Nacional de Logística 2050 / Planejamento Integrado de Transportes (PIT)",
+    "portal": "https://pit.infrasa.gov.br/",
+    "portal_ontl": null,
     "url_download_exata": null,
     "observacao": "Base PNL 2050 recebida diretamente (revisão da base 2035; os totais não foram reconciliados com a anterior). URL exata de download não confirmada. Versão para GitHub Pages: apenas os horizontes 2035 e 2050 (a completa, com 6 horizontes, tem 114 MB)."
   },
@@ -22,5 +22,6 @@
   "horizontes": [
     2035,
     2050
-  ]
+  ],
+  "fonte_curta": "Infra S.A. / Ministério dos Transportes — PNL 2050 (PIT)"
 }

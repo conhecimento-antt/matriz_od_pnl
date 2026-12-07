@@ -2,7 +2,7 @@
 const state = {
   view: 'od', ds: 'pessoas',
   scn: META.cenario_padrao || META.cenarios[0].id, cmp: '',
-  unit: null, dir: 'origem', cat: 'total', fo: '', fd: '',
+  unit: null, dir: 'origem', cat: 'total', fo: '', fd: '', inter: false,   // inter: só pessoas, origem e destino em UFs/países diferentes
   mode: 'pontos', metric: 'saidas', route: 'off', tiles: '',
   theme: 'dark',   // padrão fixo; a escolha do botão fica salva por navegador
   topN: 15,    // quantidade exibida: linhas do mapa, Sankey e ranking
@@ -19,13 +19,14 @@ const curScn = () => curDs().scn[state.scn];
 function stateToHash() {
   const ds = curDs(), p = new URLSearchParams();
   p.set('v', state.view === 'agg' ? 'agg' : state.ds);
-  if (state.scn !== META.cenarios[0].id) p.set('s', state.scn);
+  if (state.scn !== DEFAULT_STATE.scn) p.set('s', state.scn);
   if (state.cmp) p.set('cmp', state.cmp);
   if (state.unit != null && state.view === 'od') p.set('u', ds.id[state.unit]);
   if (state.dir !== 'origem') p.set('r', state.dir);
   if (state.cat !== 'total') p.set('c', state.cat);
   if (state.fo) p.set('fo', state.fo);
   if (state.fd) p.set('fd', state.fd);
+  if (state.inter) p.set('i', 1);
   if (state.mode !== 'pontos') p.set('m', state.mode);
   if (state.metric !== 'saidas') p.set('k', state.metric);
   if (state.route !== 'off') p.set('rt', state.route);
@@ -50,6 +51,7 @@ function hashToState() {
   const okF = (f) => !f || /^(uf:\d+|macro:[\w-]+|ex)$/.test(f);
   if (okF(p.get('fo'))) state.fo = p.get('fo') || '';
   if (okF(p.get('fd'))) state.fd = p.get('fd') || '';
+  state.inter = p.get('i') === '1';
   if (['pontos', 'uf', 'mun'].includes(p.get('m'))) state.mode = p.get('m');
   if (['saidas', 'entradas', 'saldo', 'tkm'].includes(p.get('k'))) state.metric = p.get('k');
   if (['off', 'pre', 'live'].includes(p.get('rt'))) state.route = p.get('rt');

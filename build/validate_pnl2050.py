@@ -21,6 +21,23 @@ from validate import blob, decode, check, FAILS, OKS  # noqa: E402
 ROOT = B.ROOT
 
 
+
+def polyline(s):
+    """Decodifica polyline (precisão 5) -> [(lat, lon)]."""
+    out, i, acc = [], 0, [0, 0]
+    while i < len(s):
+        for k in (0, 1):
+            r = sh = 0
+            while True:
+                b = ord(s[i]) - 63; i += 1
+                r |= (b & 31) << sh; sh += 5
+                if b < 32:
+                    break
+            acc[k] += ~(r >> 1) if r & 1 else r >> 1
+        out.append((acc[0] / 1e5, acc[1] / 1e5))
+    return out
+
+
 def main():
     cfgf = sys.argv[1] if len(sys.argv) > 1 else "build/config_pnl2050.json"   # ex.: build/config_pnl2050_pages.json
     cfg = json.loads((ROOT / cfgf).read_text(encoding="utf-8"))
@@ -62,6 +79,16 @@ def main():
         sem = [U["name"][i] for i in range(len(U["id"])) if U["la"][i] is None]
         check(not sem, f"{ds}: todas as {len(U['id']):,} unidades têm coordenada" + (f" — faltam {sem[:5]}" if sem else ""))
     check(len(cids) == 5589 and len(pids) == 5570, "5.570 municípios (pessoas) e 5.570 + 19 zonas externas (cargas)")
+    print("\n[rotas pré-calculadas]")
+    for ds in ("pessoas", "cargas"):
+        U, R, ruins = meta[ds]["units"], (meta["rotas"].get(f"rotas_{ds}") or {"pares": {}})["pares"], 0
+        for k, (_km, _min, poly) in R.items():
+            pts = polyline(poly)
+            i, j = map(int, k.split("-"))
+            a, b = (U["la"][i], U["lo"][i]), (U["la"][j], U["lo"][j])
+            perto = lambda p, q: abs(p[0] - q[0]) < .2 and abs(p[1] - q[1]) < .2
+            ruins += not ((perto(pts[0], a) and perto(pts[-1], b)) or (perto(pts[0], b) and perto(pts[-1], a)))
+        check(len(R) > 0 and not ruins, f"{ds}: {len(R)} rotas começam e terminam nas unidades do par" + (f" — {ruins} erradas" if ruins else ""))
     print(f"\n{len(OKS)} verificações ok · {len(FAILS)} falhas")
     sys.exit(1 if FAILS else 0)
 

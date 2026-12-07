@@ -20,12 +20,14 @@ function reportFilters(ds) {
     ['Quantidade exibida', String(state.topN)],
     ['Representação', `${modo}; ${rota}`],
   ];
+  if (ds.key === 'pessoas') items.splice(6, 0, ['Abrangência', interOn(ds) ? 'interestadual / internacional' : 'todas as viagens']);
   if (cmp) items.push(['Comparação com', cmp.label]);
   const alvo = unit
     ? `os fluxos de ${DS_LABEL[ds.key].toLowerCase()} ${state.dir === 'origem' ? 'com origem em' : 'com destino a'} ${unit}`
     : `os fluxos de ${DS_LABEL[ds.key].toLowerCase()} no Brasil`;
-  const geo = (state.fo || state.fd) ? `, restritos à origem "${filterLabel(state.fo)}" e ao destino "${filterLabel(state.fd)}"` : ', sem restrição geográfica de origem ou destino';
-  const text = `Este relatório apresenta ${alvo} no horizonte ${sc.label} (${META.pnl}), considerando ${cat}${geo}. ` +
+  const opp = state.dir === 'origem' ? state.fd : state.fo;
+  const geo = unit ? (opp ? `, restritos ${state.dir === 'origem' ? 'aos destinos' : 'às origens'} em "${filterLabel(opp)}"` : ', sem restrição geográfica') : (state.fo || state.fd) ? `, restritos à origem "${filterLabel(state.fo)}" e ao destino "${filterLabel(state.fd)}"` : ', sem restrição geográfica de origem ou destino';
+  const text = `Este relatório apresenta ${alvo} no horizonte ${sc.label} (${META.pnl}), considerando ${cat}${interOn(ds) ? ', somente viagens entre UFs diferentes' + (geo.startsWith(', sem') ? '' : geo) : geo}. ${interOn(ds) ? 'A base não traz fluxos de passageiros com outros países. ' : ''}` +
     `São destacados ${unit ? 'os ' + state.topN + (state.dir === 'origem' ? ' principais destinos' : ' principais origens') : 'os ' + state.topN + ' maiores pares origem–destino'}` +
     `${cmp ? `, com comparação ao horizonte ${cmp.label}` : ''}.`;
   return { items, text, sc };
@@ -52,11 +54,11 @@ function reportBars(rows, color) {
 // composição por modal/categoria do recorte atual (unidade selecionada ou Brasil filtrado)
 function reportComposition(ctx) {
   const ds = ctx.ds, S = ctx.S, mo = maskFor(ds, state.fo), md = maskFor(ds, state.fd), tot = ds.cats.map(() => 0);
-  const add = (e) => { for (let k = 0; k < tot.length; k++) tot[k] += S.v[k][e] / ds.scale; };
+  const add = (e) => { for (let k = 0; k < tot.length; k++) if (ctx.cs < 0 || ctx.cs === k) tot[k] += S.v[k][e] / ds.scale; };
   if (state.unit != null) ctx.conns.forEach((t) => add(t.e));
-  else for (let e = 0; e < S.n; e++) if ((!mo || mo[S.o[e]]) && (!md || md[S.d[e]])) add(e);
+  else for (let e = 0; e < S.n; e++) if ((!mo || mo[S.o[e]]) && (!md || md[S.d[e]]) && !(interOn(ds) && sameUF(ds, S.o[e], S.d[e]))) add(e);
   const all = tot.reduce((a, b) => a + b, 0);
-  return ds.cats.map((c, k) => ({ name: c.l, val: tot[k], color: c.c, label: `${fmtShort(tot[k])} (${all > 0 ? nf1.format(tot[k] / all * 100) : 0}%)` }));
+  return ds.cats.map((c, k) => ({ name: c.l, val: tot[k], color: c.c, label: `${fmtShort(tot[k])} (${all > 0 ? nf1.format(tot[k] / all * 100) : 0}%)` })).filter((_, k) => ctx.cs < 0 || ctx.cs === k);
 }
 
 // mapa em tamanho fixo, tema claro e enquadrado no que está sendo analisado
@@ -112,7 +114,7 @@ async function openReport() {
   <div class="r-page">
     <header class="r-top"><img src="${$('antt-logo-src').src}" alt="ANTT — Agência Nacional de Transportes Terrestres">
       <div><b>Matriz Origem–Destino · ${escapeHtml(META.pnl)}</b><span>Inteligência de Planejamento · gerado em ${quando}</span></div></header>
-    <div class="r-note"><b>NOTA TÉCNICA:</b> os valores são <b>projeções</b> do ${escapeHtml(META.pnl)} (EPL/Infra S.A.), não dados observados. Distâncias em linha reta entre pontos de referência; o traçado no mapa não representa afetação nem decisão sobre empreendimentos.</div>
+    <div class="r-note"><b>NOTA TÉCNICA:</b> os valores são <b>projeções</b> do ${escapeHtml(META.pnl)}, não dados observados. Distâncias em linha reta entre pontos de referência; o traçado no mapa não representa afetação nem decisão sobre empreendimentos.${PES_MUN && ds.key === 'pessoas' ? ' Aéreo e hidroviário: ' + AVISO_SENTIDO : ''}</div>
     ${sec('RECORTE DA ANÁLISE', unit, `<p class="r-text">${escapeHtml(f.text)}</p><dl class="r-filters">${f.items.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`)}
     <figure class="r-map">${cap.map}<div class="r-legend">${cap.mapLegend}</div></figure>
     ${sec('INDICADORES', f.sc.label, `<div class="r-ind">${cap.cards}</div><p class="r-small">${escapeHtml(cap.note)}</p>`)}
@@ -121,7 +123,7 @@ async function openReport() {
     ${rows.length ? sec(state.unit == null ? 'MAIORES PARES ORIGEM–DESTINO' : (state.dir === 'origem' ? 'PRINCIPAIS DESTINOS' : 'PRINCIPAIS ORIGENS'), `${rows.length} itens`,
       reportBars(rows.slice(0, 20), '#227a43') + `<table class="r-table"><thead><tr><th>#</th><th>${state.unit == null ? 'Origem → destino' : 'Município / zona'}</th><th>${escapeHtml(ds.unitLabel)}</th><th>km (linha reta)</th></tr></thead><tbody>` +
       rows.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.name)}</td><td>${fmtInt(r.val)}</td><td>${r.km >= 0 ? fmtInt(r.km) : '–'}</td></tr>`).join('') + '</tbody></table>') : ''}
-    <footer class="r-foot"><b>Fontes:</b> matrizes OD ${escapeHtml(META.pnl)} — EPL/Infra S.A.; malhas municipais e estaduais — IBGE; demais países — Natural Earth. Documento gerado automaticamente pelo painel; não constitui manifestação oficial da Agência.</footer>
+    <footer class="r-foot"><b>Fontes:</b> matrizes OD — ${escapeHtml(META.fonte_curta)}; malhas municipais e estaduais — IBGE; demais países — Natural Earth. Documento gerado automaticamente pelo painel; não constitui manifestação oficial da Agência.</footer>
   </div>`;
   document.body.appendChild(div);
   document.body.classList.add('report-open');

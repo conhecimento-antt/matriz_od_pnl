@@ -258,6 +258,30 @@ def optional_json(path):
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
+def rotas_por_ibge(units):
+    """Rotas são gravadas pelos ÍNDICES do zoneamento 2035; aqui são reindexadas por município (IBGE).
+
+    Cada extremo é casado pela coordenada da unidade de 2035 (mesma tabela de municípios); extremos sem casamento
+    exato (UTP posicionada em centroide, exterior) são descartados. Serve a pessoas e cargas: a rota só depende dos pontos.
+    """
+    cfg = json.loads((ROOT / "build" / "config.json").read_text(encoding="utf-8"))["scenarios"][0]
+    coords, inner, w = load_coords(), cfg["pasta_interna"], []
+    velhas = {"rotas_pessoas": build_pessoas_territory(zipfile.ZipFile(ROOT / cfg["pessoas_zip"]), inner, coords, w)[0],
+              "rotas_cargas": build_cargas_territory(zipfile.ZipFile(ROOT / cfg["cargas_zip"]), inner, coords, w)}
+    pos = {(round(u["la"], 5), round(u["lo"], 5)): i for i, u in enumerate(units) if u["uf"] >= 0 and u["la"] == u["la"]}
+    pares, osrm = {}, None
+    for nome, old in velhas.items():
+        r = optional_json(f"data/routes/{nome}.json")
+        if not r:
+            continue
+        osrm = r["osrm"]
+        for k, v in r["pares"].items():
+            ij = [pos.get((round(old[int(x)]["la"], 5), round(old[int(x)]["lo"], 5))) for x in k.split("-")]
+            if None not in ij and ij[0] != ij[1]:
+                pares[f"{min(ij)}-{max(ij)}"] = v
+    return {"osrm": osrm, "pares": pares}
+
+
 def load_pnl2050(cfg, coords, warnings, manifest, rebuild):
     """Base PNL 2050: pessoas e cargas por município, um cenário por horizonte (2025–2050)."""
     import pnl2050 as P
@@ -379,10 +403,14 @@ def main():
         units=columnar(car_units, ["id", "name", "la", "lo", "uf", "ibge"]))
     routes = {k: optional_json(f"data/routes/{k}.json") for k in
               ("rotas_pessoas", "rotas_cargas")}
+    if cfg.get("base") == "pnl2050":     # o zoneamento mudou: os índices gravados não valem aqui
+        rt = rotas_por_ibge(pes_units)   # municípios ocupam as mesmas posições em pessoas e cargas
+        routes = {"rotas_pessoas": rt, "rotas_cargas": rt}
+        log(f"  rotas pré-calculadas reaproveitadas: {len(rt['pares'])}")
     overlays = []
     for p in sorted((ROOT / "data" / "overlays").glob("*.geojson")):
         overlays.append(dict(nome=p.stem, geojson=json.loads(p.read_text(encoding="utf-8"))))
-    meta = dict(pnl=cfg.get("pnl", "PNL 2035"), rotulo_cenario=cfg.get("rotulo_cenario", "CENÁRIO"), cenario_padrao=cfg.get("cenario_padrao"),
+    meta = dict(fonte_curta=cfg.get("fonte_curta", "EPL/PNL 2035"), pnl=cfg.get("pnl", "PNL 2035"), rotulo_cenario=cfg.get("rotulo_cenario", "CENÁRIO"), cenario_padrao=cfg.get("cenario_padrao"),
                 nivel_pessoas=cfg.get("nivel_pessoas", "utp"), titulo=cfg["titulo"], versao=VERSION, gerado_em=manifest["gerado_em"], fonte=cfg["fonte"],
                 osrm_url=cfg["rotas"]["osrm_url"],
                 ufs=[dict(cd=cd, sg=sg, nm=nm, macro=mc) for cd, sg, nm, mc in UFS],

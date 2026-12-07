@@ -90,12 +90,17 @@ function maskFor(ds, f) {
   return m;
 }
 function filterLabel(f) {
-  if (!f) return 'Brasil (todos)';
+  if (!f) return 'Todas';
   const [t, val] = f.split(':');
   if (t === 'uf') return UFS[+val].sg;
   if (t === 'macro') return 'Região ' + val;
   return 'Exterior';
 }
+
+// filtro "interestadual / internacional" (competência da ANTT no transporte de passageiros): só pessoas
+const interOn = (ds) => state.inter && ds.key === 'pessoas';
+const sameUF = (ds, a, b) => ds.uf[a] >= 0 && ds.uf[a] === ds.uf[b];   // exterior (uf < 0) nunca é "mesma UF"
+const interLabel = (ds) => (interOn(ds) ? ' · só interestadual/internacional' : '');
 
 const catSel = (ds, cat) => (cat === 'total' ? -1 : ds.catIdx[cat]);
 function edgeVal(S, cs, e) {           // valor bruto (×escala) de uma aresta
@@ -107,15 +112,15 @@ function edgeCats(ds, S, e) { return S.v.map((c) => c[e] / ds.scale); }
 
 // ---------- conexões de uma unidade ----------
 function conns(ds, S, unit, dir, cs, mask) {
-  const out = [];
+  const out = [], inter = interOn(ds);
   if (dir === 'origem') {
     for (let e = S.oStart[unit]; e < S.oStart[unit + 1]; e++) {
-      const other = S.d[e]; if (mask && !mask[other]) continue;
+      const other = S.d[e]; if ((mask && !mask[other]) || (inter && sameUF(ds, unit, other))) continue;
       const val = edgeVal(S, cs, e); if (val > 0) out.push({ other, e, val: val / ds.scale });
     }
   } else {
     for (let k = S.dStart[unit]; k < S.dStart[unit + 1]; k++) {
-      const e = S.dPerm[k], other = S.o[e]; if (mask && !mask[other]) continue;
+      const e = S.dPerm[k], other = S.o[e]; if ((mask && !mask[other]) || (inter && sameUF(ds, unit, other))) continue;
       const val = edgeVal(S, cs, e); if (val > 0) out.push({ other, e, val: val / ds.scale });
     }
   }
@@ -138,11 +143,12 @@ function findEdge(S, o, d) {           // busca binária dentro do bloco de orig
 // ---------- maiores pares do país (filtros aplicados) ----------
 function topPairs(ds, S, cs, fo, fd, k) {
   const mo = maskFor(ds, fo), md = maskFor(ds, fd);
-  const top = []; let min = 0;
+  const top = [], inter = interOn(ds); let min = 0;
   for (let e = 0; e < S.n; e++) {
     const o = S.o[e], d = S.d[e];
-    if ((mo && !mo[o]) || (md && !md[d])) continue;
+    if ((mo && !mo[o]) || (md && !md[d]) || (inter && sameUF(ds, o, d))) continue;
     const v = edgeVal(S, cs, e);
+    if (v <= 0) continue;                 // categoria com poucos pares: não completar a lista com zeros
     if (v <= min && top.length >= k) continue;
     let i = top.length; while (i > 0 && top[i - 1].v < v) i--;
     top.splice(i, 0, { e, v, o, d });
@@ -153,8 +159,8 @@ function topPairs(ds, S, cs, fo, fd, k) {
 }
 
 // ---------- passada global memorizada: totais por unidade e matriz UF×UF ----------
-function passAll(ds, S, cs, fo, fd) {
-  const key = [S.id, cs, fo, fd].join('|');
+function passAll(ds, S, cs, fo, fd, inter = interOn(ds)) {
+  const key = [S.id, cs, fo, fd, inter].join('|');
   if (ds._pass.has(key)) return ds._pass.get(key);
   const mo = maskFor(ds, fo), md = maskFor(ds, fd), n = ds.n, K = N_UF + 1;
   const out = new Float64Array(n), inn = new Float64Array(n), tkm = new Float64Array(n);
@@ -170,8 +176,8 @@ function passAll(ds, S, cs, fo, fd) {
     const de = dist[e], ok = de >= 0;
     M[c] += v; totalAll += v;
     if (ok) { MD[c] += v * de; MV[c] += v; tkmAll += v * de; }
-    if (ufi[a] === ufi[b]) intra += v;
-    if ((!mo || mo[a]) && (!md || md[b])) { out[a] += v; inn[b] += v; if (ok) { tkm[a] += v * de; outV[a] += v; } total += v; nPairs++; }
+    if (ufi[a] === ufi[b] && ufi[a] < N_UF) intra += v;
+    if ((!mo || mo[a]) && (!md || md[b]) && !(inter && sameUF(ds, a, b))) { out[a] += v; inn[b] += v; if (ok) { tkm[a] += v * de; outV[a] += v; } total += v; nPairs++; }
   }
   const s = 1 / ds.scale;
   for (let i = 0; i < n; i++) { out[i] *= s; inn[i] *= s; tkm[i] *= s; outV[i] *= s; }

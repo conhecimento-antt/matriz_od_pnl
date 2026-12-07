@@ -4,7 +4,7 @@ rem   build.bat            -> versao 2035: dist\matriz_od.html e validacao rapid
 rem   build.bat full       -> idem, validacao completa (relê o CSV de 716 MB)
 rem   build.bat 2050       -> versao PNL 2050 completa: dist\matriz_od_pnl2050.html (6 horizontes, base em data\raw\2050)
 rem   build.bat pages      -> versao do GitHub Pages: docs\index.html (horizontes 2035 e 2050, ~40 MB)
-rem                           na 1a vez, 2050/pages precisam de R (Rscript) e 7-Zip para abrir os arquivos da EPL
+rem                           na 1a vez, 2050/pages precisam de R (Rscript) e 7-Zip para abrir os arquivos originais
 python -m pip install -q -r requirements.txt || goto :erro
 if not exist vendor\leaflet.min.js python build\fetch_geo.py || goto :erro
 if not exist data\geo\malha_mun.json python build\fetch_geo.py --only geo || goto :erro

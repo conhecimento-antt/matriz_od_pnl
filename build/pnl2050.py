@@ -1,4 +1,4 @@
-"""Leitura da base PNL 2050 (EPL): cargas em .rds (R) e pessoas em CSVs por modal, 6 horizontes (2025–2050).
+"""Leitura da base PNL 2050 (Infra S.A. / Ministério dos Transportes): cargas em .rds (R) e pessoas em CSVs por modal, 6 horizontes (2025–2050).
 
 Entradas em data/raw/2050/ (não versionadas):
   dicionario_bases_dados.xlsx, matrizes_empilhadas.zip (.rds de cargas), Insumos-Matrizes pessoas.7z
